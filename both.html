@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Portail de Révisions - Semestre 2</title>
+
+    <script src="https://unpkg.com/vis-timeline@latest/standalone/umd/vis-timeline-graph2d.min.js"></script>
+    <link href="https://unpkg.com/vis-timeline@latest/standalone/umd/vis-timeline-graph2d.min.css" rel="stylesheet" type="text/css" />
+
+    <style>
+        /* ================= VARIABLES & BASE ================= */
+        :root {
+            --primary: #2c3e50;
+            --accent-hist: #3498db;
+            --accent-soc: #e67e22;
+            --bg: #f4f7f6;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: #333;
+            margin: 0;
+            padding: 0;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .hidden { display: none !important; }
+
+        /* ================= NAVIGATION ================= */
+        nav {
+            background: white;
+            padding: 15px 20px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            position: sticky;
+            top: 0;
+            z-index: 9999;
+        }
+        .nav-brand { font-weight: bold; font-size: 1.2em; color: var(--primary); margin-right: auto; }
+        .nav-btn {
+            padding: 10px 25px; border-radius: 30px; border: 2px solid transparent;
+            font-weight: bold; font-size: 1em; cursor: pointer; transition: 0.3s;
+            background: #ecf0f1; color: #7f8c8d;
+        }
+        .nav-btn.active-hist { background: var(--primary); color: white; box-shadow: 0 4px 10px rgba(44,62,80,0.3); }
+        .nav-btn.active-soc { background: var(--accent-soc); color: white; box-shadow: 0 4px 10px rgba(230,126,34,0.3); }
+
+        h1.section-title { text-align: center; color: var(--primary); padding-bottom: 10px; }
+        .title-hist { border-bottom: 3px solid var(--accent-hist); }
+        .title-soc { border-bottom: 3px solid var(--accent-soc); }
+
+        /* ================= STYLES HISTOIRE (Basé sur votre code) ================= */
+        .hist-toggle-container { text-align: center; margin: 20px 0 30px 0; }
+        #toggleBtn {
+            padding: 12px 25px; font-size: 16px; font-weight: bold; background-color: var(--primary);
+            color: white; border: none; border-radius: 30px; cursor: pointer; transition: all 0.3s ease;
+        }
+        #toggleBtn:hover { transform: translateY(-2px); box-shadow: 0 6px 12px rgba(0,0,0,0.15); }
+
+        .hist-filters {
+            display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-bottom: 30px;
+            background: rgba(244, 247, 246, 0.95); padding: 10px; border-radius: 8px; position: sticky; top: 70px; z-index: 100;
+        }
+        .hist-filters button {
+            padding: 8px 15px; border: none; border-radius: 5px; background-color: #bdc3c7;
+            color: white; font-size: 13px; cursor: pointer; transition: 0.3s;
+        }
+        .hist-filters button:hover { background-color: #95a5a6; }
+        .hist-filters button.active { background-color: var(--accent-hist); font-weight: bold; }
+
+        .timeline { border-left: 4px solid var(--accent-hist); padding-left: 20px; margin-left: 20px; }
+        .event {
+            margin-bottom: 20px; position: relative; background: white; padding: 15px;
+            border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .event::before {
+            content: ''; position: absolute; left: -28px; top: 15px; width: 12px; height: 12px;
+            background-color: #e74c3c; border-radius: 50%;
+        }
+        .hist-date { font-weight: bold; color: #e74c3c; font-size: 1.1em; margin-bottom: 5px; display: block; }
+        .period-badge { display: inline-block; font-size: 0.8em; padding: 3px 8px; border-radius: 12px; color: white; margin-bottom: 10px; }
+
+        .period-revolution, .vis-item.vis-revolution { background-color: #9b59b6; color: white; border-color: #8e44ad; }
+        .period-empire, .vis-item.vis-empire { background-color: #f1c40f; color: black; border-color: #f39c12; }
+        .period-restauration, .vis-item.vis-restauration { background-color: #2ecc71; color: white; border-color: #27ae60; }
+        .period-juillet, .vis-item.vis-juillet { background-color: #16a085; color: white; border-color: #1abc9c; }
+        .period-2rep, .vis-item.vis-2rep { background-color: #e67e22; color: white; border-color: #d35400; }
+        .period-2empire, .vis-item.vis-2empire { background-color: #34495e; color: white; border-color: #2c3e50; }
+
+        .vis-item { border-width: 2px; border-radius: 6px; font-size: 13px; font-family: 'Segoe UI', sans-serif; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .vis-time-axis .vis-text { font-weight: bold; color: #2c3e50; }
+        #graphicalView { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+
+        /* ================= STYLES SOCIOLOGIE ================= */
+        .soc-controls { display: flex; justify-content: center; gap: 15px; margin-bottom: 20px; }
+        .soc-controls button {
+            padding: 10px 20px; border-radius: 25px; border: none; cursor: pointer; font-weight: bold;
+            background: #bdc3c7; color: white; font-size: 1em; transition: 0.3s;
+        }
+        .soc-controls button.active { background: var(--accent-soc); box-shadow: 0 4px 8px rgba(230,126,34,0.3); }
+
+        .soc-filters {
+            display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-bottom: 25px;
+            position: sticky; top: 70px; z-index: 100; background: rgba(244, 247, 246, 0.95); padding: 10px; border-radius: 8px;
+        }
+        .soc-filters button {
+            padding: 8px 15px; border-radius: 20px; border: 1px solid #ddd; cursor: pointer;
+            background: white; font-size: 0.9em; font-weight: 600; color: #555; transition: 0.2s;
+        }
+        .soc-filters button.active { background: #34495e; color: white; border-color: #34495e; }
+
+        .author-card {
+            background: white; padding: 20px; border-radius: 8px; margin-bottom: 20px;
+            border-left: 6px solid #ddd; box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+        .author-card.holiste { border-left-color: #8e44ad; }
+        .author-card.indiv { border-left-color: #d35400; }
+        .author-card.ecologie { border-left-color: #27ae60; }
+        .author-card.systeme { border-left-color: #2980b9; }
+        .author-card.precurseur { border-left-color: #7f8c8d; }
+
+        .soc-badge {
+            display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 0.75em;
+            color: white; font-weight: bold; margin-bottom: 10px; margin-right: 5px;
+        }
+        .soc-badge.hol { background: #8e44ad; } .soc-badge.ind { background: #d35400; }
+        .soc-badge.eco { background: #27ae60; } .soc-badge.sys { background: #2980b9; }
+        .soc-badge.pre { background: #7f8c8d; }
+
+        .author-name { font-size: 1.4em; font-weight: bold; margin-bottom: 5px; color: #2c3e50; }
+        .concept-list { margin: 10px 0; padding-left: 20px; }
+        .concept-list li { margin-bottom: 6px; }
+
+        .dashboard { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 15px; }
+        .dash-item {
+            background: white; padding: 20px; border-radius: 8px; cursor: pointer; text-align: center;
+            transition: transform 0.2s, box-shadow 0.2s; border: 1px solid #eee; border-bottom: 4px solid var(--accent-soc);
+            font-weight: bold; font-size: 1.1em; display: flex; align-items: center; justify-content: center; min-height: 80px;
+        }
+        .dash-item:hover { transform: translateY(-5px); box-shadow: 0 6px 15px rgba(0,0,0,0.1); }
+
+        #soc-modal {
+            display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: white; padding: 30px; border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            z-index: 10000; max-width: 500px; width: 90%;
+        }
+        #soc-overlay {
+            display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(236, 240, 241, 0.8); backdrop-filter: blur(3px); z-index: 9999;
+        }
+        .close-btn {
+            background: #e74c3c; color: white; border: none; padding: 10px 20px; border-radius: 5px;
+            cursor: pointer; font-weight: bold; float: right; margin-top: 15px;
+        }
+        .close-btn:hover { background: #c0392b; }
+        .alert-box {
+            background: #fff3cd; border-left: 5px solid #ffc107; padding: 15px; border-radius: 5px;
+            margin-bottom: 25px; font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+
+    <nav>
+        <div class="nav-brand">🎓 Révisions S2</div>
+        <button id="nav-hist" class="nav-btn active-hist" onclick="openSubject('histoire')">📚 Histoire</button>
+        <button id="nav-soc" class="nav-btn" onclick="openSubject('sociologie')">🧠 Sociologie</button>
+    </nav>
+
+    <div id="section-histoire" class="container">
+        <h1 class="section-title title-hist">Frise : Fondations de l'État contemporain</h1>
+
+        <div class="hist-toggle-container">
+            <button id="toggleBtn" onclick="toggleHistView()">Afficher la Frise Graphique Horizontale ➔</button>
+        </div>
+
+        <div id="graphicalView" class="hidden">
+            <p style="text-align: center; color: #7f8c8d; font-size: 14px; margin-top: 0;">
+                🖱️ <i>Utilisez la molette de votre souris pour zoomer dans le temps, et cliquez-glissez pour vous déplacer de gauche à droite.</i>
+            </p>
+            <div id="visualization"></div>
+        </div>
+
+        <div id="listView">
+            <div class="hist-filters">
+                <button class="active" onclick="filterHistEvents('all', this)">Tout afficher</button>
+                <button onclick="filterHistEvents('revolution', this)">Révolution</button>
+                <button onclick="filterHistEvents('empire', this)">Consulat & Empire</button>
+                <button onclick="filterHistEvents('restauration', this)">Restauration</button>
+                <button onclick="filterHistEvents('juillet', this)">Monarchie de Juillet</button>
+                <button onclick="filterHistEvents('2rep', this)">IIe République</button>
+                <button onclick="filterHistEvents('2empire', this)">Second Empire</button>
+            </div>
+
+            <div class="timeline" id="timeline">
+                <div class="event revolution" data-date="1787-09-17"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">17 septembre 1787</span><div class="description">Adoption de la Constitution des États-Unis à Philadelphie.</div></div>
+                <div class="event revolution" data-date="1788-08-01"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">Août 1788</span><div class="description">Louis XVI annonce la convocation des États généraux pour mai.</div></div>
+                <div class="event revolution" data-date="1789-01-15"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">Janvier 1789</span><div class="description">Sieyès publie "Qu'est-ce que le tiers état ?".</div></div>
+                <div class="event revolution" data-date="1789-04-15"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">Avril 1789</span><div class="description">Arrivée des députés des trois ordres à Versailles.</div></div>
+                <div class="event revolution" data-date="1789-05-05"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">5 mai 1789</span><div class="description">Ouverture officielle des États généraux.</div></div>
+                <div class="event revolution" data-date="1789-05-06"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">6 mai 1789</span><div class="description">Le tiers état exige la réunion des ordres.</div></div>
+                <div class="event revolution" data-date="1789-06-17"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">17 juin 1789</span><div class="description">Le tiers état s'autoproclame Assemblée nationale.</div></div>
+                <div class="event revolution" data-date="1789-06-20"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">20 juin 1789</span><div class="description">Serment du Jeu de Paume.</div></div>
+                <div class="event revolution" data-date="1789-06-23"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">23 juin 1789</span><div class="description">Louis XVI cède et ordonne la réunion commune des ordres.</div></div>
+                <div class="event revolution" data-date="1789-07-12"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">11-13 juillet 1789</span><div class="description">Agitation à Paris, recherche d'armes.</div></div>
+                <div class="event revolution" data-date="1789-07-14"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">14 juillet 1789</span><div class="description">Prise de la Bastille.</div></div>
+                <div class="event revolution" data-date="1789-08-04"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">4 août 1789</span><div class="description">Abolition des privilèges et des droits féodaux.</div></div>
+                <div class="event revolution" data-date="1789-08-26"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">26 août 1789</span><div class="description">Adoption de la Déclaration des droits de l'homme et du citoyen (DDHC).</div></div>
+                <div class="event revolution" data-date="1789-10-05"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">5 et 6 octobre 1789</span><div class="description">Marche des femmes sur Versailles.</div></div>
+                <div class="event revolution" data-date="1789-11-02"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">2 novembre 1789</span><div class="description">Nationalisation des biens du clergé.</div></div>
+                <div class="event revolution" data-date="1789-12-22"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">22 décembre 1789</span><div class="description">Découpage de la France en 83 départements.</div></div>
+                <div class="event revolution" data-date="1790-07-14"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">14 juillet 1790</span><div class="description">Fête de la Fédération.</div></div>
+                <div class="event revolution" data-date="1790-08-20"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">Août 1790</span><div class="description">Lois séparant les pouvoirs judiciaire et administratif.</div></div>
+                <div class="event revolution" data-date="1791-03-02"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">Mars 1791</span><div class="description">Décret d'Allarde (suppression des corporations).</div></div>
+                <div class="event revolution" data-date="1791-06-14"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">Juin 1791</span><div class="description">Loi Le Chapelier (interdiction des groupements) et fuite à Varennes.</div></div>
+                <div class="event revolution" data-date="1791-09-03"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">3 septembre 1791</span><div class="description">Première Constitution française.</div></div>
+                <div class="event revolution" data-date="1792-08-10"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">10 août 1792</span><div class="description">Attaque des Tuileries, suspension du roi.</div></div>
+                <div class="event revolution" data-date="1792-09-20"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">20 septembre 1792</span><div class="description">Victoire de Valmy.</div></div>
+                <div class="event revolution" data-date="1792-09-22"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">22 septembre 1792</span><div class="description">Proclamation de la Première République.</div></div>
+                <div class="event revolution" data-date="1793-01-21"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">21 janvier 1793</span><div class="description">Exécution de Louis XVI.</div></div>
+                <div class="event revolution" data-date="1793-10-01"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">Octobre 1793</span><div class="description">Début de la Terreur (pleins pouvoirs au Comité de salut public).</div></div>
+                <div class="event revolution" data-date="1794-02-04"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">4 février 1794</span><div class="description">Décret abolissant l'esclavage.</div></div>
+                <div class="event revolution" data-date="1794-07-21"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">21 juillet 1794</span><div class="description">Arrestation de Robespierre, fin de la Terreur.</div></div>
+                <div class="event revolution" data-date="1795-08-22"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">22 août 1795</span><div class="description">Constitution de l'an III (Le Directoire).</div></div>
+                <div class="event revolution" data-date="1799-11-09"><span class="period-badge period-revolution">Révolution</span><span class="hist-date">9 novembre 1799</span><div class="description">Coup d'État du 18 Brumaire par Bonaparte.</div></div>
+
+                <div class="event empire" data-date="1799-12-13"><span class="period-badge period-empire">Consulat & Empire</span><span class="hist-date">13 décembre 1799</span><div class="description">Constitution de l'an VIII.</div></div>
+                <div class="event empire" data-date="1800-02-17"><span class="period-badge period-empire">Consulat & Empire</span><span class="hist-date">17 février 1800</span><div class="description">Création des préfets.</div></div>
+                <div class="event empire" data-date="1800-06-01"><span class="period-badge period-empire">Consulat & Empire</span><span class="hist-date">Année 1800</span><div class="description">Création de la Banque de France.</div></div>
+                <div class="event empire" data-date="1804-03-21"><span class="period-badge period-empire">Consulat & Empire</span><span class="hist-date">21 mars 1804</span><div class="description">Adoption du Code civil.</div></div>
+                <div class="event empire" data-date="1804-05-18"><span class="period-badge period-empire">Consulat & Empire</span><span class="hist-date">18 mai 1804</span><div class="description">Napoléon devient Empereur.</div></div>
+                <div class="event empire" data-date="1804-12-02"><span class="period-badge period-empire">Consulat & Empire</span><span class="hist-date">2 décembre 1804</span><div class="description">Sacre de Napoléon Ier.</div></div>
+                <div class="event empire" data-date="1805-12-02"><span class="period-badge period-empire">Consulat & Empire</span><span class="hist-date">2 décembre 1805</span><div class="description">Victoire d'Austerlitz.</div></div>
+                <div class="event empire" data-date="1806-06-01"><span class="period-badge period-empire">Consulat & Empire</span><span class="hist-date">Année 1806</span><div class="description">Effondrement du Saint-Empire. Blocus continental.</div></div>
+                <div class="event empire" data-date="1812-06-01"><span class="period-badge period-empire">Consulat & Empire</span><span class="hist-date">Année 1812</span><div class="description">Apogée de l'Empire. Campagne de Russie.</div></div>
+                <div class="event empire" data-date="1814-04-06"><span class="period-badge period-empire">Consulat & Empire</span><span class="hist-date">6 avril 1814</span><div class="description">Abdication de Napoléon Ier.</div></div>
+                <div class="event empire" data-date="1815-06-18"><span class="period-badge period-empire">Consulat & Empire</span><span class="hist-date">18 juin 1815</span><div class="description">Défaite de Waterloo.</div></div>
+                <div class="event empire" data-date="1821-05-05"><span class="period-badge period-empire">Consulat & Empire</span><span class="hist-date">5 mai 1821</span><div class="description">Mort de Napoléon à Sainte-Hélène.</div></div>
+
+                <div class="event restauration" data-date="1815-08-01"><span class="period-badge period-restauration">Restauration</span><span class="hist-date">Année 1815</span><div class="description">Louis XVIII récupère le trône.</div></div>
+                <div class="event restauration" data-date="1820-02-13"><span class="period-badge period-restauration">Restauration</span><span class="hist-date">13 février 1820</span><div class="description">Assassinat du duc de Berry.</div></div>
+                <div class="event restauration" data-date="1824-06-01"><span class="period-badge period-restauration">Restauration</span><span class="hist-date">Année 1824</span><div class="description">Décès de Louis XVIII. Accession de Charles X.</div></div>
+                <div class="event restauration" data-date="1830-07-28"><span class="period-badge period-restauration">Restauration</span><span class="hist-date">27-29 juillet 1830</span><div class="description">Les Trois Glorieuses. Fuite de Charles X.</div></div>
+
+                <div class="event juillet" data-date="1830-08-09"><span class="period-badge period-juillet">Monarchie de Juillet</span><span class="hist-date">9 août 1830</span><div class="description">Louis-Philippe Ier est proclamé roi.</div></div>
+                <div class="event juillet" data-date="1831-11-15"><span class="period-badge period-juillet">Monarchie de Juillet</span><span class="hist-date">Novembre 1831</span><div class="description">Révolte des canuts lyonnais.</div></div>
+                <div class="event juillet" data-date="1840-06-01"><span class="period-badge period-juillet">Monarchie de Juillet</span><span class="hist-date">Année 1840</span><div class="description">François Guizot dirige le gouvernement.</div></div>
+                <div class="event juillet" data-date="1848-02-23"><span class="period-badge period-juillet">Monarchie de Juillet</span><span class="hist-date">23 - 24 février 1848</span><div class="description">Révolution de 1848.</div></div>
+
+                <div class="event 2rep" data-date="1848-02-24"><span class="period-badge period-2rep">IIe République</span><span class="hist-date">24 février 1848</span><div class="description">Proclamation de la Deuxième République.</div></div>
+                <div class="event 2rep" data-date="1848-02-26"><span class="period-badge period-2rep">IIe République</span><span class="hist-date">26 février 1848</span><div class="description">Proclamation du droit au travail.</div></div>
+                <div class="event 2rep" data-date="1848-04-27"><span class="period-badge period-2rep">IIe République</span><span class="hist-date">Mars/Avril 1848</span><div class="description">Abolition définitive de l'esclavage.</div></div>
+                <div class="event 2rep" data-date="1848-12-10"><span class="period-badge period-2rep">IIe République</span><span class="hist-date">10 décembre 1848</span><div class="description">Élection de Louis-Napoléon Bonaparte.</div></div>
+                <div class="event 2rep" data-date="1851-12-02"><span class="period-badge period-2rep">IIe République</span><span class="hist-date">2 décembre 1851</span><div class="description">Coup d'État de Louis-Napoléon.</div></div>
+
+                <div class="event 2empire" data-date="1852-12-02"><span class="period-badge period-2empire">Second Empire</span><span class="hist-date">2 décembre 1852</span><div class="description">Restauration de l'Empire (Napoléon III).</div></div>
+                <div class="event 2empire" data-date="1860-06-01"><span class="period-badge period-2empire">Second Empire</span><span class="hist-date">Année 1860</span><div class="description">Début de l'Empire libéral.</div></div>
+                <div class="event 2empire" data-date="1864-05-25"><span class="period-badge period-2empire">Second Empire</span><span class="hist-date">25 mai 1864</span><div class="description">Loi reconnaissant le droit de grève.</div></div>
+                <div class="event 2empire" data-date="1870-07-15"><span class="period-badge period-2empire">Second Empire</span><span class="hist-date">Juillet 1870</span><div class="description">Guerre contre la Prusse.</div></div>
+                <div class="event 2empire" data-date="1870-09-02"><span class="period-badge period-2empire">Second Empire</span><span class="hist-date">2 septembre 1870</span><div class="description">Capitulation à Sedan.</div></div>
+                <div class="event 2empire" data-date="1870-09-04"><span class="period-badge period-2empire">Second Empire</span><span class="hist-date">4 septembre 1870</span><div class="description">Chute de l'Empire et proclamation de la République.</div></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="section-sociologie" class="container hidden">
+        <h1 class="section-title title-soc">Sociologie : Auteurs & Concepts</h1>
+
+        <div class="alert-box">
+            💡 <b>Rappels QCM :</b> L'<b>EROI</b> est l'indicateur de survie énergétique. <b>Infrastructure</b> (économie) détermine la <b>Superstructure</b> (idées) chez Marx. La leçon 4 implique Crutzen, Steffen, Tainter et Prigogine.
+        </div>
+
+        <div class="soc-controls">
+            <button class="soc-tab active" onclick="switchSocView('list')">📖 Fiches Auteurs</button>
+            <button class="soc-tab" onclick="switchSocView('dash')">🧠 Flashcards (Concepts)</button>
+        </div>
+
+        <div class="soc-filters" id="soc-filters">
+            <button class="active" onclick="filterSoc('all', this)">Tout afficher</button>
+            <button onclick="filterSoc('lecon1', this)">L1: Fondateurs</button>
+            <button onclick="filterSoc('lecon2', this)">L2: Holisme/Indiv</button>
+            <button onclick="filterSoc('lecon3', this)">L3: Systèmes/Pouvoir</button>
+            <button onclick="filterSoc('lecon4', this)">L4: Nature/Énergie</button>
+        </div>
+
+        <div id="soc-list-view">
+            <div class="author-card precurseur lecon1" data-cat="lecon1">
+                <span class="soc-badge pre">Précurseurs</span>
+                <div class="author-name">Les origines et les 3 Révolutions</div>
+                <ul class="concept-list">
+                    <li><b>Révolution Rationaliste :</b> Émergence de l'esprit scientifique (Descartes).</li>
+                    <li><b>Révolution Française :</b> Pensée subversive, l'ordre social est pensé par l'homme.</li>
+                    <li><b>Révolution Industrielle :</b> Apparition du prolétariat. Enquêtes ouvrières de <b>Le Play</b>.</li>
+                </ul>
+            </div>
+            <div class="author-card indiv lecon1" data-cat="lecon1">
+                <span class="soc-badge ind">Individualisme</span> <span class="soc-badge pre">Précurseur</span>
+                <div class="author-name">Alexis de Tocqueville (1805-1859)</div>
+                <ul class="concept-list">
+                    <li><i>De la démocratie en Amérique</i> : Analyse la démocratie comme une égalisation des conditions.</li>
+                    <li><b>Risques :</b> L'individualisme, le repli sur soi et la passivité.</li>
+                </ul>
+            </div>
+            <div class="author-card holiste lecon1" data-cat="lecon1">
+                <span class="soc-badge hol">Holisme</span> <span class="soc-badge pre">Précurseur</span>
+                <div class="author-name">Karl Marx (1818-1883)</div>
+                <ul class="concept-list">
+                    <li><b>Déterminisme économique :</b> L'<b>Infrastructure</b> (économie, production) détermine la <b>Superstructure</b> (droit, religion).</li>
+                    <li><b>Lutte des classes :</b> Conflit Bourgeoisie / Prolétariat.</li>
+                </ul>
+            </div>
+            <div class="author-card precurseur lecon1" data-cat="lecon1">
+                <span class="soc-badge pre">Positivisme</span>
+                <div class="author-name">Auguste Comte (1798-1857)</div>
+                <ul class="concept-list">
+                    <li>Inventeur du mot "sociologie".</li>
+                    <li><b>Loi des 3 états :</b> Théologique ➔ Métaphysique ➔ Positif (scientifique).</li>
+                </ul>
+            </div>
+            <div class="author-card holiste lecon1 lecon2" data-cat="lecon1 lecon2">
+                <span class="soc-badge hol">Holisme (Fondateur)</span>
+                <div class="author-name">Émile Durkheim (1858-1917)</div>
+                <ul class="concept-list">
+                    <li><b>Le Fait Social :</b> Extérieur à l'individu, exerçant une contrainte.</li>
+                    <li><b>Le Suicide :</b> Varie selon l'intégration. Concept d'<b>anomie</b> (défaut de règles).</li>
+                    <li><b>Lien social :</b> Solidarité <i>mécanique</i> (traditions) vs <i>organique</i> (division du travail).</li>
+                </ul>
+            </div>
+            <div class="author-card indiv lecon1 lecon2" data-cat="lecon1 lecon2">
+                <span class="soc-badge ind">Individualisme (Fondateur)</span>
+                <div class="author-name">Max Weber (1864-1920)</div>
+                <ul class="concept-list">
+                    <li><b>Activité Sociale :</b> Comportement avec un "sens".</li>
+                    <li><b>Sociologie compréhensive :</b> Comprendre par interprétation (rationnelle, affective).</li>
+                    <li><b>L'Idéal-type :</b> Construction théorique pour étudier la réalité.</li>
+                </ul>
+            </div>
+
+            <div class="author-card holiste lecon2" data-cat="lecon2">
+                <span class="soc-badge hol">Fonctionnalisme</span>
+                <div class="author-name">Robert Merton (1910-2003)</div>
+                <ul class="concept-list">
+                    <li>Fonction <b>manifeste</b> (officielle) vs fonction <b>latente</b> (cachée).</li>
+                    <li><b>Prédiction créatrice :</b> Croyance fausse engendrant des conséquences la rendant vraie.</li>
+                </ul>
+            </div>
+            <div class="author-card indiv lecon2" data-cat="lecon2">
+                <span class="soc-badge ind">Interactionnisme</span>
+                <div class="author-name">Becker & Goffman</div>
+                <ul class="concept-list">
+                    <li><b>Goffman :</b> La société comme pièce de théâtre (mise en scène).</li>
+                    <li><b>Becker :</b> Théorie de l'<b>étiquetage</b> (la déviance est une construction sociale).</li>
+                </ul>
+            </div>
+            <div class="author-card holiste lecon2" data-cat="lecon2">
+                <span class="soc-badge hol">Structuralisme (FR)</span>
+                <div class="author-name">Pierre Bourdieu (1930-2002)</div>
+                <ul class="concept-list">
+                    <li><b>Violence symbolique :</b> Domination intériorisée comme légitime.</li>
+                    <li><b>Habitus :</b> Dispositions durables acquises par socialisation.</li>
+                    <li><b>Capitaux :</b> Économique, culturel, social et symbolique.</li>
+                </ul>
+            </div>
+            <div class="author-card indiv lecon2" data-cat="lecon2">
+                <span class="soc-badge ind">Indiv. Méthodologique (FR)</span>
+                <div class="author-name">Raymond Boudon (1934-2013)</div>
+                <ul class="concept-list">
+                    <li><b>Postulat de rationalité :</b> L'acteur a de bonnes raisons d'agir.</li>
+                    <li><b>Effet pervers :</b> Résultat collectif indésirable d'actions individuelles rationnelles.</li>
+                </ul>
+            </div>
+
+            <div class="author-card systeme lecon3" data-cat="lecon3">
+                <span class="soc-badge sys">Systémisme</span>
+                <div class="author-name">Mario Bunge</div>
+                <ul class="concept-list">
+                    <li><b>Ontologie matérialiste :</b> Tout est matériel.</li>
+                    <li>Un <b>système</b> = Composition + Environnement + Structure.</li>
+                </ul>
+            </div>
+            <div class="author-card systeme lecon3" data-cat="lecon3">
+                <span class="soc-badge sys">Modélisation du Pouvoir</span>
+                <div class="author-name">Michael Mann</div>
+                <ul class="concept-list">
+                    <li><b>Modèle IEMP :</b> Pouvoir <b>I</b>déologique, <b>É</b>conomique, <b>M</b>ilitaire, <b>P</b>olitique.</li>
+                </ul>
+            </div>
+            <div class="author-card systeme lecon3" data-cat="lecon3">
+                <span class="soc-badge sys">Évolutionnisme Scientifique</span>
+                <div class="author-name">Alain Testart</div>
+                <ul class="concept-list">
+                    <li>Moteur de l'évolution = le <b>stockage</b> chez les chasseurs-cueilleurs.</li>
+                    <li><b>Propriété fundiaire :</b> Rente sans travail = création de l'inégalité.</li>
+                </ul>
+            </div>
+
+            <div class="author-card ecologie lecon4" data-cat="lecon4">
+                <span class="soc-badge eco">Écologie Sociale</span>
+                <div class="author-name">Ilya Prigogine</div>
+                <ul class="concept-list">
+                    <li><b>Structures dissipatives :</b> La société capture de l'énergie pour se maintenir et rejette de l'entropie (déchets).</li>
+                </ul>
+            </div>
+            <div class="author-card ecologie lecon4" data-cat="lecon4">
+                <span class="soc-badge eco">Climat & Planète</span>
+                <div class="author-name">Crutzen & Steffen</div>
+                <ul class="concept-list">
+                    <li><b>Anthropocène (Crutzen) :</b> L'humain est la force géologique principale.</li>
+                    <li><b>Grande Accélération (Steffen) :</b> Croissance exponentielle depuis 1950.</li>
+                </ul>
+            </div>
+            <div class="author-card ecologie lecon4" data-cat="lecon4">
+                <span class="soc-badge eco">Énergie & Effondrement</span>
+                <div class="author-name">Joseph Tainter</div>
+                <ul class="concept-list">
+                    <li><b>EROI :</b> Rapport Énergie obtenue / Énergie dépensée. Sous 5-7, danger majeur.</li>
+                    <li><b>Thèse de l'effondrement :</b> La complexité finit par avoir des <b>rendements décroissants</b>.</li>
+                </ul>
+            </div>
+        </div>
+
+        <div id="soc-dash-view" class="dashboard hidden">
+            <div class="dash-item" onclick="showDef('Infrastructure (Marx)', 'L\'Infrastructure (économie, moyens de prod) détermine la Superstructure (droit, idées, religion).')">Infrastructure (Marx)</div>
+            <div class="dash-item" onclick="showDef('Le Fait Social (Durkheim)', 'Manière d\'agir, penser ou sentir, extérieure à l\'individu et dotée d\'un pouvoir de coercition.')">Fait Social (Durkheim)</div>
+            <div class="dash-item" onclick="showDef('Activité Sociale (Weber)', 'Comportement humain auquel l\'individu donne un SENS en rapport avec autrui.')">Activité Sociale (Weber)</div>
+            <div class="dash-item" onclick="showDef('Habitus (Bourdieu)', 'Système de dispositions durables, nos manières de voir et d\'agir qui reproduisent notre passé social.')">Habitus (Bourdieu)</div>
+            <div class="dash-item" onclick="showDef('Effet Pervers (Boudon)', 'Effet d\'agrégation indésirable. Résultat collectif inattendu et négatif né de la somme d\'actions individuelles.')">Effet Pervers (Boudon)</div>
+            <div class="dash-item" onclick="showDef('Théorie de l\'Étiquetage (Becker)', 'La déviance n\'est pas intrinsèque à un acte, elle est une étiquette appliquée par la société.')">Étiquetage (Becker)</div>
+            <div class="dash-item" onclick="showDef('Modèle IEMP (Mann)', 'Les 4 sources du pouvoir social : Idéologique, Économique, Militaire, Politique.')">Modèle IEMP (Mann)</div>
+            <div class="dash-item" onclick="showDef('Anthropocène (Crutzen)', 'Époque géologique où l\'humain est la force principale impactant la biosphère.')">Anthropocène (Crutzen)</div>
+            <div class="dash-item" onclick="showDef('EROI', 'Taux de Retour Énergétique. Rapport entre l\'énergie obtenue et celle dépensée pour l\'extraire.')">L'EROI</div>
+            <div class="dash-item" onclick="showDef('Effondrement (Tainter)', 'La complexité subit des rendements décroissants jusqu\'à l\'effondrement du système par fatigue.')">Effondrement (Tainter)</div>
+            <div class="dash-item" onclick="showDef('Structures Dissipatives (Prigogine)', 'Comme un organisme, la société capture de l\'énergie, crée de l\'ordre et rejette des déchets.')">Structures Dissipatives</div>
+        </div>
+
+        <div id="soc-overlay" onclick="closeModal()"></div>
+        <div id="soc-modal">
+            <h2 id="modal-title" style="color:var(--accent-soc); margin-top:0;">Titre</h2>
+            <p id="modal-desc" style="font-size: 1.1em; color: #444;"></p>
+            <button class="close-btn" onclick="closeModal()">Fermer</button>
+        </div>
+    </div>
+
+    <script>
+        // ================= NAVIGATION PRINCIPALE =================
+        function openSubject(subject) {
+            const btnHist = document.getElementById('nav-hist');
+            const btnSoc = document.getElementById('nav-soc');
+            const secHist = document.getElementById('section-histoire');
+            const secSoc = document.getElementById('section-sociologie');
+
+            if (subject === 'histoire') {
+                btnHist.classList.add('active-hist');
+                btnSoc.classList.remove('active-soc');
+                secHist.classList.remove('hidden');
+                secSoc.classList.add('hidden');
+            } else {
+                btnHist.classList.remove('active-hist');
+                btnSoc.classList.add('active-soc');
+                secHist.classList.add('hidden');
+                secSoc.classList.remove('hidden');
+            }
+        }
+
+        // ================= SCRIPTS HISTOIRE =================
+        let timelineInstance = null;
+
+        function toggleHistView() {
+            const listView = document.getElementById('listView');
+            const graphView = document.getElementById('graphicalView');
+            const btn = document.getElementById('toggleBtn');
+
+            if (listView.classList.contains('hidden')) {
+                listView.classList.remove('hidden');
+                graphView.classList.add('hidden');
+                btn.innerHTML = 'Afficher la Frise Graphique Horizontale ➔';
+                btn.style.backgroundColor = 'var(--primary)';
+            } else {
+                listView.classList.add('hidden');
+                graphView.classList.remove('hidden');
+                btn.innerHTML = '⬅ Retour à la liste classique';
+                btn.style.backgroundColor = '#e74c3c';
+                
+                if (!timelineInstance) initGraphicalTimeline();
+            }
+        }
+
+        function initGraphicalTimeline() {
+            const container = document.getElementById('visualization');
+            const events = document.querySelectorAll('.event');
+            const items = [];
+            
+            events.forEach((el, index) => {
+                const dateStr = el.getAttribute('data-date');
+                const contentText = el.querySelector('.description').innerText;
+                const periodClass = el.classList[1]; 
+                
+                items.push({
+                    id: index,
+                    content: contentText,
+                    start: dateStr,
+                    className: 'vis-' + periodClass
+                });
+            });
+
+            const dataset = new vis.DataSet(items);
+            const options = {
+                width: '100%', height: '600px', margin: { item: 10 },
+                zoomMin: 1000 * 60 * 60 * 24 * 31 * 6,
+                start: '1788-01-01', end: '1871-01-01'
+            };
+            timelineInstance = new vis.Timeline(container, dataset, options);
+        }
+
+        function filterHistEvents(category, btnClicked) {
+            const buttons = document.querySelectorAll('.hist-filters button');
+            buttons.forEach(btn => btn.classList.remove('active'));
+            btnClicked.classList.add('active');
+
+            const allEvents = document.querySelectorAll('.event');
+            allEvents.forEach(item => {
+                if (category === 'all' || item.classList.contains(category)) {
+                    item.classList.remove('hidden');
+                } else {
+                    item.classList.add('hidden');
+                }
+            });
+        }
+
+        // ================= SCRIPTS SOCIOLOGIE =================
+        function switchSocView(view) {
+            const list = document.getElementById('soc-list-view');
+            const dash = document.getElementById('soc-dash-view');
+            const btns = document.querySelectorAll('.soc-tab');
+            const filters = document.getElementById('soc-filters');
+            
+            btns.forEach(b => b.classList.remove('active'));
+            if(view === 'list') {
+                list.classList.remove('hidden');
+                dash.classList.add('hidden');
+                filters.classList.remove('hidden');
+                btns[0].classList.add('active');
+            } else {
+                list.classList.add('hidden');
+                dash.classList.remove('hidden');
+                filters.classList.add('hidden');
+                btns[1].classList.add('active');
+            }
+        }
+
+        function filterSoc(category, btnClicked) {
+            const cards = document.querySelectorAll('.author-card');
+            const filterBtns = document.querySelectorAll('.soc-filters button');
+            
+            filterBtns.forEach(b => b.classList.remove('active'));
+            btnClicked.classList.add('active');
+
+            cards.forEach(card => {
+                if(category === 'all' || card.getAttribute('data-cat').includes(category)) {
+                    card.style.display = 'block';
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+        }
+
+        function showDef(title, desc) {
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-desc').innerText = desc;
+            document.getElementById('soc-modal').style.display = 'block';
+            document.getElementById('soc-overlay').style.display = 'block';
+        }
+
+        function closeModal() {
+            document.getElementById('soc-modal').style.display = 'none';
+            document.getElementById('soc-overlay').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
